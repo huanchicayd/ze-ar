@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sistema solar na mesa · webcam</title>
+  <title>Realidade Aumentada 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
@@ -146,6 +146,18 @@
       border-radius: var(--md-shape-l); background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--md-elev-3); }
     .fab svg { width: 24px; height: 24px; fill: currentColor; }
 
+    .btn-filled { background: var(--md-primary); color: var(--md-on-primary); }
+    .cam-btn { width: 100%; margin-bottom: 16px; padding: 0 24px 0 16px; }
+    .cam-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    body.stage { background: radial-gradient(ellipse 80% 70% at 50% 42%, #2a2f37 0%, #15181d 55%, #08090b 100%); }
+    body.stage video, body.stage svg.overlay { display: none; }
+    body.stage .ar-only, body:not(.stage) .stage-only { display: none !important; }
+    body.stage canvas { cursor: grab; touch-action: none; }
+    body.stage canvas:active { cursor: grabbing; }
+    .snackbar { position: fixed; left: 50%; bottom: 24px; z-index: 30; max-width: min(560px, calc(100vw - 32px)); min-height: 48px;
+      padding: 14px 16px; border-radius: var(--md-shape-xs); background: var(--md-on-surface); color: #2e3135; box-shadow: var(--md-elev-3);
+      font-size: 14px; line-height: 20px; letter-spacing: .25px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    .snackbar.show { opacity: 1; transform: translate(-50%, 0); }
     .error { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
       padding: 32px; color: var(--md-on-surface); text-align: center; font-size: 16px; line-height: 24px; background: #000; }
   </style>
@@ -156,16 +168,18 @@
     } }
   </script>
 </head>
-<body>
+<body class="stage">
   <video id="cam" autoplay playsinline muted></video>
   <canvas id="gl"></canvas>
   <svg class="overlay" id="ov"></svg>
 
   <div class="panel">
-    <h1>Sistema solar na mesa</h1>
+    <h1>Realidade Aumentada 3D</h1>
+    <button type="button" id="camBtn" class="btn-filled cam-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="camIcon" d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg><span id="camTxt">Ligar câmera</span></button>
     <details class="help">
       <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>Como usar</summary>
-    <ol class="steps">
+    <p class="steps stage-only">Arraste no palco para girar a vista. Role a roda do mouse ou use pinça para aproximar. Tecla H oculta o painel.</p>
+    <ol class="steps ar-only">
       <li><b>Base:</b> arraste os 4 cantos azuis até os cantos de uma folha na mesa. Arraste o meio para mover tudo.</li>
       <li><b>Posição:</b> arraste o ponto branco livremente, ou as pontas <b style="color:#f87171">vermelha</b> (X) e <b style="color:#60a5fa">azul</b> (Z) para andar só naquele eixo.</li>
       <li><b>Rotação:</b> arraste a bolinha <b style="color:#fbbf24">laranja</b> pelo anel para girar o boneco.</li>
@@ -173,7 +187,7 @@
     </ol>
     </details>
 
-    <div class="grid2">
+    <div class="grid2 ar-only">
       <div class="field"><input id="w" type="number" value="21" min="1" step="0.1" /><label for="w">Largura (cm)</label></div>
       <div class="field"><input id="d" type="number" value="29.7" min="1" step="0.1" /><label for="d">Comprimento (cm)</label></div>
     </div>
@@ -199,7 +213,7 @@
       <button type="button" data-anim="Correr" aria-pressed="false">Correr</button>
     </div>
 
-    <div class="readout"><span>Distância da base</span><b id="hOut">10,0 cm</b></div>
+    <div class="readout ar-only"><span>Distância da base</span><b id="hOut">10,0 cm</b></div>
 
     <div class="row">
       <label for="scale">Tamanho do modelo <output id="scaleOut">100%</output></label>
@@ -207,32 +221,23 @@
     </div>
 
     <div class="actions">
-      <label class="check"><input id="showUI" type="checkbox" checked /> Malha e eixos</label>
+      <label class="check ar-only"><input id="showUI" type="checkbox" checked /> Malha e eixos</label>
       <div class="btns"><button id="reset" type="button" class="btn-text">Resetar</button>
       <button id="hidePanel" type="button" class="btn-tonal" aria-label="Ocultar painel (tecla H)">Ocultar</button></div>
     </div>
   </div>
 
   <button id="showPanel" class="fab" type="button" hidden aria-label="Mostrar painel (tecla H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>Mostrar painel</button>
-  <div class="error" id="err"></div>
+  <div class="snackbar" id="snack" role="status" aria-live="polite"></div>
 
   <script type="module">
     import * as THREE from 'three';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const $ = id => document.getElementById(id);
-
-    // ---------- Webcam ----------
-    try {
-      $('cam').srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
-      });
-    } catch (e) {
-      $('err').style.display = 'flex';
-      $('err').textContent = 'Não consegui acessar a webcam. Abra por localhost ou https e permita a câmera.';
-    }
 
     // ---------- Three.js ----------
     const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
@@ -266,6 +271,7 @@
       origin.set(0, 0, 0);
       height = show.boneco ? 0.005 : 0.10;
       bonecoYaw = 0;
+      if (stage) resetStageView();
       solve();
     }
     $('reset').addEventListener('click', reset);
@@ -342,6 +348,7 @@
     }
 
     function solve() {
+      if (stage) { dims = [Math.max(0.01, +$('w').value / 100), Math.max(0.01, +$('d').value / 100)]; buildBaseMesh(); applyScale(); return; }
       const W = innerWidth, H = innerHeight, S = H / 2;
       const img = corners.map(([u, v]) => [(u - W / 2) / S, (H / 2 - v) / S]);
       const p = poseFromRect(img, Math.max(0.01, +$('w').value / 100), Math.max(0.01, +$('d').value / 100));
@@ -763,6 +770,101 @@
     boneco.add(bonecoLights);
     const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
+    // ---------- Palco (modo sem câmera) ----------
+    let stage = true;
+    const stageGroup = new THREE.Group();
+    base.add(stageGroup);
+    {
+      const platMat = new THREE.MeshStandardMaterial({ color: 0x2b3037, roughness: 0.45, metalness: 0.25, envMap: envTex, envMapIntensity: 0.7 });
+      const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.212, 0.024, 128), platMat);
+      plat.position.y = -0.012;
+      stageGroup.add(plat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.0016, 8, 192), new THREE.MeshBasicMaterial({ color: 0x9ecaff }));
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.0002;
+      stageGroup.add(rim);
+      const glow = new THREE.Mesh(new THREE.RingGeometry(0.212, 0.34, 128),
+        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(0,0,0,0)'], [0.62, 'rgba(0,0,0,0)'], [0.64, 'rgba(158,202,255,0.35)'], [1, 'rgba(158,202,255,0)']]),
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.rotation.x = -Math.PI / 2; glow.position.y = -0.0235;
+      // mapeia a textura radial pela distância ao centro
+      { const pos = glow.geometry.attributes.position, uv = glow.geometry.attributes.uv;
+        for (let i = 0; i < pos.count; i++) { uv.setXY(i, 0.5 + pos.getX(i) / 0.68, 0.5 + pos.getY(i) / 0.68); } }
+      stageGroup.add(glow);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.19, 96),
+        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(255,255,255,0.22)'], [0.7, 'rgba(255,255,255,0.06)'], [1, 'rgba(255,255,255,0)']]),
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.0001;
+      stageGroup.add(pool);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 96),
+        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(46,52,62,0.9)'], [0.35, 'rgba(30,34,41,0.6)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = -0.024;
+      floor.renderOrder = -1;
+      stageGroup.add(floor);
+    }
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.enablePan = false;
+    controls.minDistance = 0.25; controls.maxDistance = 2.5;
+    controls.maxPolarAngle = THREE.MathUtils.degToRad(86);
+    function resetStageView() {
+      camera.fov = 35; camera.updateProjectionMatrix();
+      camera.position.set(0, 0.2, 0.74);
+      controls.target.set(0, 0.085, 0);
+      controls.update();
+    }
+    function enterStage() {
+      stage = true;
+      document.body.classList.add('stage');
+      plane.matrix.makeRotationX(-Math.PI / 2);
+      plane.matrixWorldNeedsUpdate = true;
+      stageGroup.visible = true; helpers.visible = false;
+      controls.enabled = true;
+      resetStageView(); solve();
+    }
+    function enterAR() {
+      stage = false;
+      document.body.classList.remove('stage');
+      stageGroup.visible = false; helpers.visible = $('showUI').checked;
+      controls.enabled = false;
+      camera.position.set(0, 0, 0); camera.quaternion.identity(); camera.updateMatrixWorld();
+      if (corners.length !== 4) corners = defaultCorners();
+      solve();
+    }
+    let camStream = null;
+    let snackTimer = 0;
+    function snack(msg) {
+      $('snack').textContent = msg; $('snack').classList.add('show');
+      clearTimeout(snackTimer); snackTimer = setTimeout(() => $('snack').classList.remove('show'), 5000);
+    }
+    const ICON_ON = 'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z';
+    const ICON_OFF = 'M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2L2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z';
+    function syncCamBtn() {
+      const on = !!camStream;
+      $('camTxt').textContent = on ? 'Desligar câmera' : 'Ligar câmera';
+      $('camIcon').setAttribute('d', on ? ICON_OFF : ICON_ON);
+      $('camBtn').classList.toggle('btn-filled', !on);
+      $('camBtn').classList.toggle('btn-tonal', on);
+    }
+    $('camBtn').addEventListener('click', async () => {
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null; $('cam').srcObject = null;
+        enterStage(); syncCamBtn();
+        return;
+      }
+      $('camBtn').disabled = true; $('camTxt').textContent = 'Ligando…';
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        $('cam').srcObject = camStream;
+        enterAR();
+      } catch (e) {
+        camStream = null;
+        snack(e && e.name === 'NotAllowedError'
+          ? 'Acesso à câmera negado. Libere a câmera no ícone da barra de endereço e tente de novo.'
+          : 'Não consegui acessar a câmera. Abra por https ou localhost e confira se outro app não está usando.');
+      }
+      $('camBtn').disabled = false; syncCamBtn();
+    });
+
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     Object.entries(CHARS).forEach(([key, c]) => (async () => {
       const b64 = document.getElementById(c.el).textContent.trim();
@@ -901,7 +1003,7 @@
     $('showUI').addEventListener('change', () => {
       const on = $('showUI').checked;
       ov.classList.toggle('hidden-ui', !on);
-      helpers.visible = on;
+      helpers.visible = on && !stage;
     });
 
     const toScreen = v => {
@@ -1001,13 +1103,15 @@
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
-      if (corners.length === 4) solve();
+      if (corners.length === 4 || stage) solve();
     }
     addEventListener('resize', resize);
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     setMode('ze2');
     carTrack.scrollLeft = carTrack.scrollWidth; syncCarNav();
+    corners = defaultCorners();
+    enterStage();
     reset();
 
     // ---------- Loop ----------
@@ -1026,6 +1130,8 @@
       system.position.set(origin.x, height + Math.sin(t * 1.2) * R * 0.02, origin.z);
 
       if (show.boneco) placeBoneco();
+      stageGroup.scale.setScalar(+$('scale').value / 100);
+      if (stage) controls.update();
       if (CHARS[mode] && CHARS[mode].mixer) CHARS[mode].mixer.update(dt);
       updateAxes();
       scene.updateMatrixWorld();
