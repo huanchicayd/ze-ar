@@ -230,6 +230,7 @@
     <div class="switches stage-only">
       <label class="sw-row"><span>Refletor esquerdo</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="left"></button></label>
       <label class="sw-row"><span>Refletor direito</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="right"></button></label>
+      <label class="sw-row"><span>Luzes do pódio</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="podium"></button></label>
       <label class="sw-row"><span>Luz central de cima</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="top"></button></label>
     </div>
 
@@ -891,14 +892,56 @@
       stageGroup.add(fix);
       STAGE_LIGHTS[key] = { L, beam, lens, glow, base: intensity, on: true, level: 1 };
     }
-    makeSpot('left', new THREE.Vector3(-0.44, 0.36, -0.1), new THREE.Vector3(0.02, FLOOR_Y, 0.08), 0.3, 1.6, 0xfff4e6, true);
-    makeSpot('right', new THREE.Vector3(0.44, 0.36, -0.1), new THREE.Vector3(-0.02, FLOOR_Y, 0.08), 0.3, 1.6, 0xfff4e6, true);
+    makeSpot('left', new THREE.Vector3(-0.52, 0.8, -0.16), new THREE.Vector3(0.02, FLOOR_Y, 0.08), 0.22, 3.4, 0xfff4e6, false);
+    makeSpot('right', new THREE.Vector3(0.52, 0.8, -0.16), new THREE.Vector3(-0.02, FLOOR_Y, 0.08), 0.22, 3.4, 0xfff4e6, false);
+
+    // Fitas de LED nas bordas brancas do pódio (param no tapete), com brilho no espelho do degrau e no piso
+    {
+      const LED = 0xffe9c7, group = new THREE.Group();
+      const gradTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 2; const g = c.getContext('2d');
+        const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 2); return new THREE.CanvasTexture(c); })();
+      const glowMat = () => new THREE.MeshBasicMaterial({ map: gradTex, color: LED, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const stripMat = new THREE.MeshBasicMaterial({ color: LED });
+      const mats = [];
+      TIERS.forEach((r, i) => {
+        const yBot = -STEP * (i + 1);
+        const gap = Math.asin((CARPET_W / 2 + 0.004) / r);
+        // fita: tubo ao longo do arco, na base do espelho do degrau
+        const pts = [];
+        for (let k = 0; k <= 160; k++) { const th = gap + (2 * Math.PI - 2 * gap) * k / 160; pts.push(new THREE.Vector3(Math.sin(th) * (r + 0.0015), yBot + 0.0022, Math.cos(th) * (r + 0.0015))); }
+        const strip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.0014, 6, false), stripMat);
+        group.add(strip);
+        // brilho subindo pelo espelho do degrau
+        const wash = new THREE.CylinderGeometry(r + 0.0009, r + 0.0009, STEP, 160, 1, true, gap, 2 * Math.PI - 2 * gap);
+        { const uv = wash.attributes.uv, pos = wash.attributes.position;
+          for (let k = 0; k < pos.count; k++) uv.setXY(k, (pos.getY(k) + STEP / 2) / STEP, 0.5); }
+        const wm = glowMat(); mats.push([wm, 0.55]);
+        const washMesh = new THREE.Mesh(wash, wm); washMesh.position.y = yBot + STEP / 2;
+        group.add(washMesh);
+        // brilho espalhando no degrau de baixo ou no piso
+        const spread = 0.045;
+        const ring = new THREE.RingGeometry(r, r + spread, 160, 1, 1.5 * Math.PI + gap, 2 * Math.PI - 2 * gap);
+        { const uv = ring.attributes.uv, pos = ring.attributes.position;
+          for (let k = 0; k < pos.count; k++) uv.setXY(k, (Math.hypot(pos.getX(k), pos.getY(k)) - r) / spread, 0.5); }
+        const rm = glowMat(); mats.push([rm, 0.7]);
+        const ringMesh = new THREE.Mesh(ring, rm); ringMesh.rotation.x = -Math.PI / 2; ringMesh.position.y = yBot + 0.0009;
+        group.add(ringMesh);
+      });
+      stageGroup.add(group);
+      STAGE_LIGHTS.podium = { on: true, level: 1, fx: lv => {
+        group.visible = lv > 0.01;
+        stripMat.color.set(LED).multiplyScalar(0.25 + 0.75 * lv);
+        mats.forEach(([m, k]) => { m.opacity = k * lv; });
+      } };
+    }
     makeSpot('top', new THREE.Vector3(0, 0.95, 0.02), new THREE.Vector3(0, 0, 0), 0.17, 4.2, 0xffffff, false);
     function updateStageLights(dt, s) {
       let lit = 0;
       for (const k in STAGE_LIGHTS) {
         const o = STAGE_LIGHTS[k];
         o.level += ((o.on ? 1 : 0) - o.level) * Math.min(1, dt * 10);   // acende e apaga com transição curta
+        if (o.fx) { o.fx(o.level); continue; }
         o.L.intensity = o.base * o.level * s * s;                       // compensa a escala do palco
         o.beam.material.uniforms.opacity.value = 0.32 * o.level;
         o.beam.visible = o.level > 0.01;
