@@ -146,6 +146,17 @@
       border-radius: var(--md-shape-l); background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--md-elev-3); }
     .fab svg { width: 24px; height: 24px; fill: currentColor; }
 
+    .switches { margin: 0 0 16px; }
+    .sw-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; }
+    .switch { width: 52px; height: 32px; padding: 0; flex: none; border: 2px solid var(--md-outline); border-radius: 16px;
+      background: var(--md-surface-container-highest); overflow: visible; }
+    .switch::after { inset: -6px -2px; border-radius: 20px; }
+    .switch::before { content: ''; position: absolute; top: 50%; left: 6px; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--md-outline); transform: translateY(-50%); transition: left .2s, width .2s, height .2s, background .2s; }
+    .switch[aria-checked=true] { background: var(--md-primary); border-color: var(--md-primary); }
+    .switch[aria-checked=true]::before { left: 22px; width: 24px; height: 24px; background: var(--md-on-primary); }
+    .switch:hover::before { background: var(--md-on-surface-variant); }
+    .switch[aria-checked=true]:hover::before { background: var(--md-primary-container); }
     .btn-filled { background: var(--md-primary); color: var(--md-on-primary); }
     .cam-btn { width: 100%; margin-bottom: 16px; padding: 0 24px 0 16px; }
     .cam-btn svg { width: 18px; height: 18px; fill: currentColor; }
@@ -178,7 +189,7 @@
     <button type="button" id="camBtn" class="btn-filled cam-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="camIcon" d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg><span id="camTxt">Ligar câmera</span></button>
     <details class="help">
       <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>Como usar</summary>
-    <p class="steps stage-only">Arraste no palco para girar a vista. Role a roda do mouse ou use pinça para aproximar. Tecla H oculta o painel.</p>
+    <p class="steps stage-only">Arraste no palco para girar a vista. Role a roda do mouse ou use pinça para aproximar. Ligue e desligue as luzes logo abaixo. Tecla H oculta o painel.</p>
     <ol class="steps ar-only">
       <li><b>Base:</b> arraste os 4 cantos azuis até os cantos de uma folha na mesa. Arraste o meio para mover tudo.</li>
       <li><b>Posição:</b> arraste o ponto branco livremente, ou as pontas <b style="color:#f87171">vermelha</b> (X) e <b style="color:#60a5fa">azul</b> (Z) para andar só naquele eixo.</li>
@@ -215,6 +226,13 @@
 
     <div class="readout ar-only"><span>Distância da base</span><b id="hOut">10,0 cm</b></div>
 
+    <span class="section-label stage-only">Luzes</span>
+    <div class="switches stage-only">
+      <label class="sw-row"><span>Refletor esquerdo</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="left"></button></label>
+      <label class="sw-row"><span>Refletor direito</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="right"></button></label>
+      <label class="sw-row"><span>Luz central de cima</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="top"></button></label>
+    </div>
+
     <div class="row">
       <label for="scale">Tamanho do modelo <output id="scaleOut">100%</output></label>
       <input id="scale" type="range" min="30" max="300" value="100" />
@@ -244,6 +262,8 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.NeutralToneMapping; // preserva a saturação melhor que o ACES
     renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.005, 50); // na origem, olhando -Z
@@ -774,41 +794,134 @@
     let stage = true;
     const stageGroup = new THREE.Group();
     base.add(stageGroup);
-    {
-      const platMat = new THREE.MeshStandardMaterial({ color: 0x2b3037, roughness: 0.45, metalness: 0.25, envMap: envTex, envMapIntensity: 0.7 });
-      const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.212, 0.024, 128), platMat);
-      plat.position.y = -0.012;
-      stageGroup.add(plat);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.0016, 8, 192), new THREE.MeshBasicMaterial({ color: 0x9ecaff }));
-      rim.rotation.x = Math.PI / 2; rim.position.y = 0.0002;
-      stageGroup.add(rim);
-      const glow = new THREE.Mesh(new THREE.RingGeometry(0.212, 0.34, 128),
-        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(0,0,0,0)'], [0.62, 'rgba(0,0,0,0)'], [0.64, 'rgba(158,202,255,0.35)'], [1, 'rgba(158,202,255,0)']]),
-          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.rotation.x = -Math.PI / 2; glow.position.y = -0.0235;
-      // mapeia a textura radial pela distância ao centro
-      { const pos = glow.geometry.attributes.position, uv = glow.geometry.attributes.uv;
-        for (let i = 0; i < pos.count; i++) { uv.setXY(i, 0.5 + pos.getX(i) / 0.68, 0.5 + pos.getY(i) / 0.68); } }
-      stageGroup.add(glow);
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.19, 96),
-        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(255,255,255,0.22)'], [0.7, 'rgba(255,255,255,0.06)'], [1, 'rgba(255,255,255,0)']]),
-          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.0001;
-      stageGroup.add(pool);
-      const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 96),
-        new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(46,52,62,0.9)'], [0.35, 'rgba(30,34,41,0.6)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
-      floor.rotation.x = -Math.PI / 2; floor.position.y = -0.024;
-      floor.renderOrder = -1;
-      stageGroup.add(floor);
+    // Pódio de 3 degraus, tapete vermelho, ciclorama cinza e refletores
+    const STEP = 0.025, TIERS = [0.16, 0.22, 0.28];           // raio de cada degrau (de cima para baixo)
+    const FLOOR_Y = -STEP * TIERS.length;
+    const CARPET_W = 0.13;
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.32, metalness: 0, envMap: envTex, envMapIntensity: 0.35 });
+    const carpetMat = new THREE.MeshPhysicalMaterial({ color: 0xb3081f, roughness: 0.85, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff4a5c) });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x8e9196, roughness: 0.75, metalness: 0 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xa9acb1, roughness: 0.95, side: THREE.BackSide });
+    const shade = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+    TIERS.forEach((r, i) => {
+      const t = shade(new THREE.Mesh(new THREE.CylinderGeometry(r, r, STEP, 128), whiteMat));
+      t.position.y = -STEP * (i + 0.5);
+      stageGroup.add(t);
+    });
+    // Tapete: forma plana (x de -w/2 a w/2, z de z0 até o arco de raio r)
+    function carpetTread(r, z0, y) {
+      const hw = CARPET_W / 2, a0 = Math.asin(hw / r);
+      const sh = new THREE.Shape();
+      sh.moveTo(-hw, -z0);
+      sh.lineTo(hw, -z0);
+      for (let k = 0; k <= 24; k++) { const a = -a0 + (2 * a0 * k) / 24; sh.lineTo(Math.sin(-a) * r, -Math.cos(a) * r); }
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), carpetMat);
+      m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true;
+      return m;
     }
+    function carpetRiser(r, yTop) {
+      const a0 = Math.asin(CARPET_W / 2 / r);
+      const g = new THREE.CylinderGeometry(r + 0.0012, r + 0.0012, STEP + 0.0008, 24, 1, true, -a0, 2 * a0);
+      const m = new THREE.Mesh(g, carpetMat);
+      m.position.y = yTop - STEP / 2; m.receiveShadow = true;
+      return m;
+    }
+    {
+      const top = new THREE.Mesh(new THREE.CircleGeometry(TIERS[0] - 0.014, 96), carpetMat);
+      top.rotation.x = -Math.PI / 2; top.position.y = 0.0006; top.receiveShadow = true;
+      stageGroup.add(top);
+      TIERS.forEach((r, i) => {
+        const yTop = -STEP * i;
+        stageGroup.add(carpetTread(r + 0.0012, i === 0 ? TIERS[0] - 0.03 : TIERS[i - 1] - 0.01, yTop + 0.0006));
+        stageGroup.add(carpetRiser(r, yTop));
+      });
+      const run = new THREE.Mesh(new THREE.PlaneGeometry(CARPET_W, 1.2), carpetMat);
+      run.rotation.x = -Math.PI / 2; run.position.set(0, FLOOR_Y + 0.0006, TIERS[2] - 0.02 + 0.6); run.receiveShadow = true;
+      stageGroup.add(run);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 96), floorMat);
+      floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y; floor.receiveShadow = true;
+      stageGroup.add(floor);
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 1.8, 96, 1, true), wallMat);
+      wall.position.y = FLOOR_Y + 0.9; wall.receiveShadow = true;
+      stageGroup.add(wall);
+    }
+    const hemi = new THREE.HemisphereLight(0xdfe6ef, 0x3a3c40, 0.35);
+    stageGroup.add(hemi);
+
+    // Feixe de luz visível: cone aditivo que some nas bordas e ao longo do comprimento
+    const beamMat = color => new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(color) }, opacity: { value: 0.32 } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform vec3 color; uniform float opacity; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ float edge = pow(abs(dot(vN, vV)), 1.8); float along = mix(0.12, 1.0, pow(vUv.y, 1.4));
+          gl_FragColor = vec4(color * edge * along * opacity, 1.0); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+    const spotGlowTex = radialTexture([[0, 'rgba(255,255,255,1)'], [0.18, 'rgba(255,255,255,0.8)'], [0.45, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']]);
+    const STAGE_LIGHTS = {};
+    function makeSpot(key, pos, target, angle, intensity, color, withFixture) {
+      const L = new THREE.SpotLight(color, intensity, 0, angle, 0.55, 2);
+      L.position.copy(pos); L.target.position.copy(target);
+      L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.0004; L.shadow.normalBias = 0.002;
+      L.shadow.camera.near = 0.05; L.shadow.camera.far = 3;
+      stageGroup.add(L, L.target);
+      const d = pos.distanceTo(target) * 1.08;
+      const g = new THREE.ConeGeometry(Math.tan(angle) * d, d, 64, 1, true);
+      g.translate(0, -d / 2, 0); g.rotateX(-Math.PI / 2);
+      const beam = new THREE.Mesh(g, beamMat(color));
+      beam.position.copy(pos); beam.lookAt(target);
+      stageGroup.add(beam);
+      const fix = new THREE.Group();
+      fix.position.copy(pos); fix.lookAt(target);
+      let lens = null;
+      if (withFixture) {
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.07, 32), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.4, metalness: 0.6 }));
+        body.rotation.x = Math.PI / 2; body.position.z = -0.03;
+        lens = new THREE.Mesh(new THREE.CircleGeometry(0.031, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        lens.position.z = 0.0055;
+        fix.add(body, lens);
+      }
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: spotGlowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.setScalar(withFixture ? 0.22 : 0.0);
+      glow.position.z = 0.01;
+      fix.add(glow);
+      stageGroup.add(fix);
+      STAGE_LIGHTS[key] = { L, beam, lens, glow, base: intensity, on: true, level: 1 };
+    }
+    makeSpot('left', new THREE.Vector3(-0.44, 0.36, -0.1), new THREE.Vector3(0.02, FLOOR_Y, 0.08), 0.3, 1.6, 0xfff4e6, true);
+    makeSpot('right', new THREE.Vector3(0.44, 0.36, -0.1), new THREE.Vector3(-0.02, FLOOR_Y, 0.08), 0.3, 1.6, 0xfff4e6, true);
+    makeSpot('top', new THREE.Vector3(0, 0.95, 0.02), new THREE.Vector3(0, 0, 0), 0.17, 4.2, 0xffffff, false);
+    function updateStageLights(dt, s) {
+      let lit = 0;
+      for (const k in STAGE_LIGHTS) {
+        const o = STAGE_LIGHTS[k];
+        o.level += ((o.on ? 1 : 0) - o.level) * Math.min(1, dt * 10);   // acende e apaga com transição curta
+        o.L.intensity = o.base * o.level * s * s;                       // compensa a escala do palco
+        o.beam.material.uniforms.opacity.value = 0.32 * o.level;
+        o.beam.visible = o.level > 0.01;
+        o.glow.material.opacity = o.level;
+        if (o.lens) o.lens.material.color.setScalar(0.15 + 0.85 * o.level);
+        lit += o.level;
+      }
+      scene.environmentIntensity = 0.05 + 0.1 * lit;
+      hemi.intensity = 0.1 + 0.15 * lit;
+    }
+    document.querySelectorAll('.switch[data-light]').forEach(sw => sw.addEventListener('click', () => {
+      const o = STAGE_LIGHTS[sw.dataset.light];
+      o.on = !o.on;
+      sw.setAttribute('aria-checked', o.on);
+    }));
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.enablePan = false;
-    controls.minDistance = 0.25; controls.maxDistance = 2.5;
+    controls.minDistance = 0.25; controls.maxDistance = 1.15;
     controls.maxPolarAngle = THREE.MathUtils.degToRad(86);
     function resetStageView() {
       camera.fov = 35; camera.updateProjectionMatrix();
-      camera.position.set(0, 0.2, 0.74);
-      controls.target.set(0, 0.085, 0);
+      camera.position.set(0, 0.17, 0.98);
+      controls.target.set(0, 0.11, 0);
       controls.update();
     }
     function enterStage() {
@@ -816,14 +929,15 @@
       document.body.classList.add('stage');
       plane.matrix.makeRotationX(-Math.PI / 2);
       plane.matrixWorldNeedsUpdate = true;
-      stageGroup.visible = true; helpers.visible = false;
+      stageGroup.visible = true; helpers.visible = false; bonecoLights.visible = false;
       controls.enabled = true;
       resetStageView(); solve();
     }
     function enterAR() {
       stage = false;
       document.body.classList.remove('stage');
-      stageGroup.visible = false; helpers.visible = $('showUI').checked;
+      stageGroup.visible = false; helpers.visible = $('showUI').checked; bonecoLights.visible = true;
+      scene.environmentIntensity = 0.45;
       controls.enabled = false;
       camera.position.set(0, 0, 0); camera.quaternion.identity(); camera.updateMatrixWorld();
       if (corners.length !== 4) corners = defaultCorners();
@@ -873,6 +987,7 @@
       gltf.scene.traverse(o => {
         if (o.isMesh && o.material.map) o.material.map.anisotropy = 8;
         if (o.isSkinnedMesh) o.frustumCulled = false;
+        if (o.isMesh) o.castShadow = true;
       });
       if (gltf.animations.length) {
         c.mixer = new THREE.AnimationMixer(gltf.scene);
@@ -1130,8 +1245,9 @@
       system.position.set(origin.x, height + Math.sin(t * 1.2) * R * 0.02, origin.z);
 
       if (show.boneco) placeBoneco();
-      stageGroup.scale.setScalar(+$('scale').value / 100);
-      if (stage) controls.update();
+      const sScale = +$('scale').value / 100;
+      stageGroup.scale.setScalar(sScale);
+      if (stage) { controls.update(); updateStageLights(dt, sScale); }
       if (CHARS[mode] && CHARS[mode].mixer) CHARS[mode].mixer.update(dt);
       updateAxes();
       scene.updateMatrixWorld();
