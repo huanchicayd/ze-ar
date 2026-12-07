@@ -214,6 +214,7 @@
 
     <span class="section-label stage-only">Luzes</span>
     <div class="switches stage-only">
+      <label class="sw-row"><span>Luz ambiente (softbox)</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="softbox"></button></label>
       <label class="sw-row"><span>Refletor esquerdo</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="left"></button></label>
       <label class="sw-row"><span>Refletor direito</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="right"></button></label>
       <label class="sw-row"><span>Luzes do pódio</span><button type="button" class="switch" role="switch" aria-checked="true" data-light="podium"></button></label>
@@ -249,6 +250,7 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
     const $ = id => document.getElementById(id);
 
@@ -866,6 +868,15 @@
     });
     const spotGlowTex = radialTexture([[0, 'rgba(255,255,255,1)'], [0.18, 'rgba(255,255,255,0.8)'], [0.45, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']]);
     const STAGE_LIGHTS = {};
+    // Softbox: luz de área grande e suave na frente, acima da câmera
+    RectAreaLightUniformsLib.init();
+    {
+      const box = new THREE.RectAreaLight(0xfff6ec, 0, 0.9, 0.55);
+      box.position.set(0, 0.62, 0.95);
+      box.lookAt(0, 0.06, 0);
+      stageGroup.add(box);
+      STAGE_LIGHTS.softbox = { on: true, level: 1, fx: (lv, sc) => { box.intensity = 5 * lv * sc * sc; } };
+    }
     function makeSpot(key, pos, target, angle, intensity, color, withFixture) {
       const L = new THREE.SpotLight(color, intensity, 0, angle, 0.55, 2);
       L.position.copy(pos); L.target.position.copy(target);
@@ -944,7 +955,7 @@
       for (const k in STAGE_LIGHTS) {
         const o = STAGE_LIGHTS[k];
         o.level += ((o.on ? 1 : 0) - o.level) * Math.min(1, dt * 10);   // acende e apaga com transição curta
-        if (o.fx) { o.fx(o.level); continue; }
+        if (o.fx) { o.fx(o.level, s); lit += o.level; continue; }
         o.L.intensity = o.base * o.level * s * s;                       // compensa a escala do palco
         o.beam.material.uniforms.opacity.value = 0.32 * o.level;
         o.beam.visible = o.level > 0.01;
@@ -952,8 +963,8 @@
         if (o.lens) o.lens.material.color.setScalar(0.15 + 0.85 * o.level);
         lit += o.level;
       }
-      scene.environmentIntensity = 0.05 + 0.1 * lit;
-      hemi.intensity = 0.1 + 0.15 * lit;
+      scene.environmentIntensity = 0.05 + 0.06 * lit;
+      hemi.intensity = 0.1 + 0.07 * lit;
     }
     document.querySelectorAll('.switch[data-light]').forEach(sw => sw.addEventListener('click', () => {
       const o = STAGE_LIGHTS[sw.dataset.light];
