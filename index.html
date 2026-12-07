@@ -4,68 +4,150 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sistema solar na mesa · webcam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet" />
   <style>
-    :root { --bg: rgba(17, 24, 39, 0.9); --fg: #f9fafb; --muted: #9ca3af; --accent: #22d3ee; --line: #374151; }
+    /* Material Design 3, esquema escuro a partir de semente azul */
+    :root {
+      --md-primary: #9ecaff; --md-on-primary: #003258; --md-primary-container: #00497d; --md-on-primary-container: #d1e4ff;
+      --md-secondary-container: #3b4858; --md-on-secondary-container: #d7e3f7;
+      --md-surface-container-low: #191c20; --md-surface-container: #1d2024; --md-surface-container-high: #272a2f;
+      --md-surface-container-highest: #32353a; --md-on-surface: #e1e2e8; --md-on-surface-variant: #c3c7cf;
+      --md-outline: #8d9199; --md-outline-variant: #43474e; --md-secondary: #bbc7db;
+      --md-shape-xs: 4px; --md-shape-s: 8px; --md-shape-m: 12px; --md-shape-l: 16px; --md-shape-xl: 28px; --md-shape-full: 999px;
+      --md-elev-3: 0 1px 3px rgba(0,0,0,.3), 0 4px 8px 3px rgba(0,0,0,.15);
+      --md-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E");
+    }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: Inter, system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: Roboto, system-ui, sans-serif; }
     video, canvas, svg.overlay { position: fixed; inset: 0; width: 100%; height: 100%; }
     video { object-fit: cover; }
     svg.overlay { z-index: 5; user-select: none; }
     svg.overlay.hidden-ui .ui { display: none; }
+
+    /* Painel: superfície flutuante (container low, forma grande, elevação 3) */
     .panel {
-      position: fixed; left: 16px; bottom: 16px; z-index: 10; width: 304px;
-      padding: 16px; border-radius: 8px; background: var(--bg); color: var(--fg);
-      font-size: 14px; line-height: 20px;
+      position: fixed; left: 16px; bottom: 16px; z-index: 10; width: 336px; max-height: calc(100vh - 32px); overflow-y: auto;
+      padding: 24px; border-radius: var(--md-shape-l); background: var(--md-surface-container-low); color: var(--md-on-surface);
+      box-shadow: var(--md-elev-3); font-size: 14px; line-height: 20px; letter-spacing: .25px; scrollbar-width: thin;
     }
-    .panel h1 { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
-    .steps { margin: 0 0 16px; padding-left: 20px; color: var(--muted); }
+    .panel[hidden] { display: none; }
+    .panel h1 { margin: 0 0 16px; font-size: 22px; line-height: 28px; font-weight: 400; letter-spacing: 0; }
+    .section-label { display: block; margin: 0 0 8px; color: var(--md-on-surface-variant); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .1px; }
+    .help { margin: -8px 0 16px; }
+    .help summary { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; margin-left: -8px;
+      border-radius: var(--md-shape-full); color: var(--md-primary); font-weight: 500; letter-spacing: .1px; cursor: pointer; list-style: none; position: relative; }
+    .help summary::-webkit-details-marker { display: none; }
+    .help summary svg { width: 20px; height: 20px; fill: currentColor; transition: transform .2s; }
+    .help[open] summary svg { transform: rotate(180deg); }
+    .help summary:hover { background: rgba(158,202,255,.08); }
+    .help summary:focus-visible { outline: 3px solid var(--md-secondary); outline-offset: 2px; }
+    .steps { margin: 8px 0 8px; padding-left: 20px; color: var(--md-on-surface-variant); }
     .steps li { margin-bottom: 4px; }
-    .steps b { color: var(--fg); font-weight: 500; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field input {
-      height: 32px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--line); width: 100%;
-      background: #111827; color: var(--fg); font: inherit; text-align: right; font-variant-numeric: tabular-nums;
+    .steps b { color: var(--md-on-surface); font-weight: 500; }
+
+    /* Botões comuns: camada de estado via ::after */
+    button {
+      position: relative; height: 40px; padding: 0 24px; border: 0; border-radius: var(--md-shape-full);
+      background: transparent; color: var(--md-primary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .1px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden;
     }
-    .row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-    .row label { display: flex; justify-content: space-between; }
-    .row output { color: var(--muted); font-variant-numeric: tabular-nums; }
-    input[type=range] { width: 100%; accent-color: var(--accent); }
-    .readout { display: flex; justify-content: space-between; margin-bottom: 12px; padding: 8px 12px;
-      border-radius: 4px; background: #111827; font-variant-numeric: tabular-nums; }
-    .readout span { color: var(--muted); }
-    .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 8px; background: #111827; }
-    .seg button { border: 0; background: transparent; color: var(--muted); }
-    .seg button[aria-pressed=true] { background: #374151; color: var(--fg); }
+    button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity .15s; pointer-events: none; }
+    button:hover::after { opacity: .08; }
+    button:active::after { opacity: .1; }
+    button:disabled { cursor: default; color: rgba(225,226,232,.38); }
+    button:disabled::after { opacity: 0; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--md-secondary); outline-offset: 2px; }
+    .btn-tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+    .btn-outlined { border: 1px solid var(--md-outline); color: var(--md-primary); }
+    .btn-text { padding: 0 12px; }
+    .icon-btn { width: 40px; padding: 0; color: var(--md-on-surface-variant); }
+    .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+    /* Campo de texto contornado */
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .field { position: relative; }
+    .field input {
+      width: 100%; height: 56px; padding: 0 16px; border: 1px solid var(--md-outline); border-radius: var(--md-shape-xs);
+      background: transparent; color: var(--md-on-surface); font: inherit; font-size: 16px; line-height: 24px; letter-spacing: .5px;
+      font-variant-numeric: tabular-nums; outline: none;
+    }
+    .field input:hover { border-color: var(--md-on-surface); }
+    .field input:focus, .field input:focus-visible { border: 2px solid var(--md-primary); padding: 0 15px; outline: none; }
+    .field label {
+      position: absolute; left: 12px; top: -8px; padding: 0 4px; background: var(--md-surface-container-low);
+      color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; pointer-events: none;
+    }
+    .field:focus-within label { color: var(--md-primary); }
+
+    /* Carrossel de modelos */
     .car-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .car-head span { color: var(--muted); }
-    .car-nav { display: flex; gap: 4px; }
-    .car-nav button { width: 32px; padding: 0; display: grid; place-items: center; }
-    button:disabled { opacity: 0.4; cursor: default; }
-    button:disabled:hover { background: #1f2937; }
-    .car-track { display: grid; grid-auto-flow: column; grid-auto-columns: 80px; gap: 8px; padding: 4px; margin: 0 -4px 8px;
+    .car-head .section-label { margin: 0; }
+    .car-nav { display: flex; gap: 0; margin-right: -8px; }
+    .car-track { display: grid; grid-auto-flow: column; grid-auto-columns: 88px; gap: 8px; padding: 4px; margin: 0 -4px 20px;
       overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 4px; scrollbar-width: none; }
     .car-track::-webkit-scrollbar { display: none; }
-    .card { height: auto; padding: 0; display: flex; flex-direction: column; border: 2px solid transparent; border-radius: 8px;
-      overflow: hidden; background: #111827; color: var(--muted); scroll-snap-align: start; }
-    .card img { display: block; width: 100%; height: 92px; object-fit: contain; background: #1f2937; }
-    .card span { padding: 4px 4px 4px; line-height: 20px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .card:hover { background: #1f2937; border-color: var(--line); }
-    .card:hover img { background: #374151; }
-    .card[aria-pressed=true] { border-color: var(--accent); color: var(--fg); font-weight: 500; }
-    #animSeg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .panel[hidden] { display: none; }
-    .fab { position: fixed; left: 16px; bottom: 16px; z-index: 10; background: var(--bg); }
-    .actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-    .check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-    button {
-      height: 32px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line);
-      background: #1f2937; color: var(--fg); font: inherit; cursor: pointer;
+    .card {
+      height: auto; padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; border-radius: var(--md-shape-l);
+      color: var(--md-on-surface-variant); scroll-snap-align: start; overflow: visible; font-weight: 400;
     }
-    button:hover { background: #374151; }
-    input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card::after { border-radius: var(--md-shape-l); }
+    .card img { display: block; width: 100%; height: 104px; object-fit: contain; border-radius: var(--md-shape-l);
+      background: var(--md-surface-container-highest); outline: 2px solid transparent; outline-offset: -2px; transition: outline-color .15s; }
+    .card span { padding: 0 4px 4px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card[aria-pressed=true] img { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+    .card[aria-pressed=true] span { color: var(--md-primary); }
+
+    /* Botões segmentados */
+    .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
+    .seg button {
+      height: 40px; padding: 0 12px; border-radius: 0; border: 1px solid var(--md-outline); margin-left: -1px; color: var(--md-on-surface);
+    }
+    .seg button:first-child { margin-left: 0; border-radius: var(--md-shape-full) 0 0 var(--md-shape-full); }
+    .seg button:last-child { border-radius: 0 var(--md-shape-full) var(--md-shape-full) 0; }
+    .seg button[aria-pressed=true] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+    .seg button[aria-pressed=true]::before {
+      content: ''; width: 18px; height: 18px; flex: none; background: currentColor;
+      -webkit-mask: var(--md-check) center / contain no-repeat; mask: var(--md-check) center / contain no-repeat;
+    }
+
+    /* Leitura */
+    .readout { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding: 12px 16px;
+      border-radius: var(--md-shape-m); background: var(--md-surface-container-high); font-variant-numeric: tabular-nums; }
+    .readout span { color: var(--md-on-surface-variant); }
+    .readout b { font-size: 16px; line-height: 24px; font-weight: 500; }
+
+    /* Slider */
+    .row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+    .row label { display: flex; justify-content: space-between; }
+    .row output { color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
+    input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; background: transparent; cursor: pointer;
+      --p: 26%; }
+    input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+      background: linear-gradient(to right, var(--md-primary) var(--p), var(--md-surface-container-highest) var(--p)); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
+      background: var(--md-primary); box-shadow: 0 0 0 0 rgba(158,202,255,.12); transition: box-shadow .15s; }
+    input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 10px rgba(158,202,255,.08); }
+    input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--md-surface-container-highest); }
+    input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--md-primary); }
+    input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--md-primary); }
+
+    /* Ações */
+    .actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .actions .btns { display: flex; gap: 8px; }
+    .check { display: flex; gap: 12px; white-space: nowrap; align-items: center; cursor: pointer; }
+    .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--md-primary); cursor: pointer; }
+
+    /* FAB estendido */
+    .fab { position: fixed; left: 16px; bottom: 16px; z-index: 10; height: 56px; padding: 0 20px 0 16px; gap: 12px;
+      border-radius: var(--md-shape-l); background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--md-elev-3); }
+    .fab svg { width: 24px; height: 24px; fill: currentColor; }
+
     .error { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
-      padding: 32px; color: var(--fg); text-align: center; font-size: 16px; line-height: 24px; background: #000; }
+      padding: 32px; color: var(--md-on-surface); text-align: center; font-size: 16px; line-height: 24px; background: #000; }
   </style>
   <script type="importmap">
     { "imports": {
@@ -81,23 +163,26 @@
 
   <div class="panel">
     <h1>Sistema solar na mesa</h1>
+    <details class="help">
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>Como usar</summary>
     <ol class="steps">
       <li><b>Base:</b> arraste os 4 cantos azuis até os cantos de uma folha na mesa. Arraste o meio para mover tudo.</li>
       <li><b>Posição:</b> arraste o ponto branco livremente, ou as pontas <b style="color:#f87171">vermelha</b> (X) e <b style="color:#60a5fa">azul</b> (Z) para andar só naquele eixo.</li>
       <li><b>Rotação:</b> arraste a bolinha <b style="color:#fbbf24">laranja</b> pelo anel para girar o boneco.</li>
       <li><b>Distância:</b> arraste a bolinha verde no eixo Y para subir ou descer. Tecla H oculta o painel.</li>
     </ol>
+    </details>
 
     <div class="grid2">
-      <div class="field"><label for="w">Largura (cm)</label><input id="w" type="number" value="21" min="1" step="0.1" /></div>
-      <div class="field"><label for="d">Comprimento (cm)</label><input id="d" type="number" value="29.7" min="1" step="0.1" /></div>
+      <div class="field"><input id="w" type="number" value="21" min="1" step="0.1" /><label for="w">Largura (cm)</label></div>
+      <div class="field"><input id="d" type="number" value="29.7" min="1" step="0.1" /><label for="d">Comprimento (cm)</label></div>
     </div>
 
     <div class="car-head">
-      <span id="carLabel">Modelo</span>
+      <span id="carLabel" class="section-label">Modelo</span>
       <div class="car-nav">
-        <button type="button" id="carPrev" aria-label="Modelos anteriores"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button type="button" id="carNext" aria-label="Próximos modelos"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" id="carPrev" class="icon-btn" aria-label="Modelos anteriores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+        <button type="button" id="carNext" class="icon-btn" aria-label="Próximos modelos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
       </div>
     </div>
     <div class="car-track" id="carTrack" role="group" aria-labelledby="carLabel">
@@ -107,6 +192,7 @@
       <button type="button" class="card" id="mZe2" aria-pressed="true"><img src="data:image/webp;base64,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" alt="" width="80" height="92" /><span>Zé 2</span></button>
     </div>
 
+    <span class="section-label" id="animLabel" style="display:none">Animação</span>
     <div class="seg" id="animSeg" role="group" aria-label="Animação" style="display:none">
       <button type="button" data-anim="Idle" aria-pressed="true">Parado</button>
       <button type="button" data-anim="Andar" aria-pressed="false">Andar</button>
@@ -122,12 +208,12 @@
 
     <div class="actions">
       <label class="check"><input id="showUI" type="checkbox" checked /> Malha e eixos</label>
-      <button id="reset" type="button">Resetar</button>
-      <button id="hidePanel" type="button" aria-label="Ocultar painel (tecla H)">Ocultar</button>
+      <div class="btns"><button id="reset" type="button" class="btn-text">Resetar</button>
+      <button id="hidePanel" type="button" class="btn-tonal" aria-label="Ocultar painel (tecla H)">Ocultar</button></div>
     </div>
   </div>
 
-  <button id="showPanel" class="fab" type="button" hidden aria-label="Mostrar painel (tecla H)">Mostrar painel</button>
+  <button id="showPanel" class="fab" type="button" hidden aria-label="Mostrar painel (tecla H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>Mostrar painel</button>
   <div class="error" id="err"></div>
 
   <script type="module">
@@ -631,6 +717,7 @@
       const R = (Math.min(...dims) / 2) * (+$('scale').value / 100);
       system.scale.setScalar(R);
       $('scaleOut').textContent = $('scale').value + '%';
+      { const r = $('scale'); r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%'); }
     }
     $('scale').addEventListener('input', applyScale);
 
@@ -727,6 +814,7 @@
       const c = CHARS[mode];
       const has = !!(c && c.actions);
       $('animSeg').style.display = has ? '' : 'none';
+      $('animLabel').style.display = has ? '' : 'none';
       if (!has) return;
       $('animSeg').querySelectorAll('button').forEach(b => {
         b.setAttribute('aria-pressed', c.current && c.current.getClip().name === b.dataset.anim);
